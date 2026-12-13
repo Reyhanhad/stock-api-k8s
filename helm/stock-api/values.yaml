@@ -1,0 +1,45 @@
+nameOverride: ""
+fullnameOverride: ""
+
+api:
+  replicaCount: 2
+  image:
+    repository: ghcr.io/reyhanhad/stock-api
+    tag: 636b17bdabef303a168ae8712fb1f94977e790fa
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 3000
+  podDisruptionBudget:
+    enabled: false
+    minAvailable: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+postgresql:
+  enabled: true
+  image:
+    repository: postgres
+    tag: 17.11-alpine
+    pullPolicy: IfNotPresent
+  auth:
+    existingSecret: postgres-auth
+    secretKey: POSTGRES_PASSWORD
+    username: stockuser
+    database: stockdb
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi

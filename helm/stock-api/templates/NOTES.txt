@@ -1,0 +1,10 @@
+Stock API is deployed in namespace {{ .Release.Namespace }}.
+
+The API is available inside the cluster at:
+  http://{{ include "stock-api.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.api.service.port }}
+
+To access it from your workstation:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "stock-api.fullname" . }} 13000:{{ .Values.api.service.port }}
+  curl http://127.0.0.1:13000/health
+
+PostgreSQL credentials come from Secret {{ .Values.postgresql.auth.existingSecret }}.

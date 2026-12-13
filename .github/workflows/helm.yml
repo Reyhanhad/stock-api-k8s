@@ -1,0 +1,42 @@
+name: Helm chart validation
+
+on:
+  pull_request:
+    paths:
+      - "helm/stock-api/**"
+      - "values.local.yaml"
+      - ".github/workflows/helm.yml"
+  push:
+    branches: [main]
+    paths:
+      - "helm/stock-api/**"
+      - "values.local.yaml"
+      - ".github/workflows/helm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+
+      - name: Lint chart
+        run: helm lint helm/stock-api --strict
+
+      - name: Render manifests with default values
+        run: helm template stock-api helm/stock-api --namespace stock-api-lab > /tmp/rendered-default.yaml
+
+      - name: Render manifests with local lab values
+        run: helm template stock-api helm/stock-api --namespace stock-api-lab -f values.local.yaml > /tmp/rendered-local.yaml
+
+      - name: Verify rendered manifests are non-empty
+        run: test -s /tmp/rendered-default.yaml && test -s /tmp/rendered-local.yaml

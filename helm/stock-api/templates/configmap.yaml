@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "stock-api.fullname" . }}-config
+  labels:
+    {{- include "stock-api.labels" . | nindent 4 }}
+data:
+  PORT: "3000"
+  DB_HOST: {{ include "stock-api.postgresqlFullname" . | quote }}
+  DB_PORT: "5432"
+  POSTGRES_USER: {{ .Values.postgresql.auth.username | quote }}
+  POSTGRES_DB: {{ .Values.postgresql.auth.database | quote }}
