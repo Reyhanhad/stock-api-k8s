@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CHART_DIR="$ROOT_DIR/helm/stock-api"
-NAMESPACE="${K8S_NAMESPACE:-stock-api-lab}"
+NAMESPACE="${K8S_NAMESPACE:-stock-api-helm}"
 RELEASE="${HELM_RELEASE:-stock-api}"
 VALUES_FILE="${K8S_VALUES_FILE:-$ROOT_DIR/values.local.yaml}"
 SECRET_DIR="$ROOT_DIR/.secrets"
@@ -81,20 +81,13 @@ case "${1:-}" in
     ;;
   smoke)
     require_cmd microk8s
-    PORT="${LOCAL_API_PORT:-13000}"
-    "${KUBECTL[@]}" -n "$NAMESPACE" port-forward "svc/$RELEASE" "$PORT:3000" >/tmp/stock-api-k8s-port-forward.log 2>&1 &
-    PF_PID=$!
-    trap 'kill "$PF_PID" 2>/dev/null || true' EXIT
-    for _ in {1..30}; do
-      if curl --fail --silent "http://127.0.0.1:$PORT/health"; then
-        echo
-        exit 0
-      fi
-      sleep 1
-    done
-    cat /tmp/stock-api-k8s-port-forward.log >&2
-    echo "Health check did not pass." >&2
-    exit 1
+    "${KUBECTL[@]}" -n "$NAMESPACE" rollout status "deployment/$RELEASE" --timeout=120s
+    READY_REPLICAS=$("${KUBECTL[@]}" -n "$NAMESPACE" get "deployment/$RELEASE" -o jsonpath='{.status.readyReplicas}')
+    ENDPOINT_IP=$("${KUBECTL[@]}" -n "$NAMESPACE" get endpointslices.discovery.k8s.io \
+      -l "kubernetes.io/service-name=$RELEASE" -o jsonpath='{.items[0].endpoints[0].addresses[0]}')
+    [[ "$READY_REPLICAS" =~ ^[1-9][0-9]*$ ]] || { echo "No API replicas are Ready." >&2; exit 1; }
+    [[ -n "$ENDPOINT_IP" ]] || { echo "The API Service has no ready endpoints." >&2; exit 1; }
+    echo "API Ready: $READY_REPLICAS replica(s); Service endpoint: $ENDPOINT_IP"
     ;;
   uninstall)
     require_cmd microk8s

@@ -14,7 +14,7 @@ ClusterIP Service -> API Deployment (1 local replica)
                     Headless Service -> PostgreSQL StatefulSet -> PVC
 ```
 
-The API image is the existing GHCR build of [stock-api](https://github.com/Reyhanhad/stock-api). PostgreSQL runs in the cluster with one persistent volume. A Kubernetes Secret supplies the database password to both workloads. The chart never creates or prints the secret value.
+The API image is the existing GHCR build of [stock-api](https://github.com/Reyhanhad/stock-api). The Helm chart can run PostgreSQL with a persistent volume or connect to an existing PostgreSQL Service. A Kubernetes Secret supplies the database password. The chart never creates or prints the secret value.
 
 ## Stack and concepts
 
@@ -55,7 +55,7 @@ bash scripts/k8s.sh lint
 bash scripts/k8s.sh install
 ```
 
-The password is generated in `.secrets/postgres-password` with owner-only permissions. `.secrets/` is ignored by Git. The script applies it as Secret `postgres-auth` in `stock-api-lab`; it does not put the secret in Helm values or chart templates.
+The password is generated in `.secrets/postgres-password` with owner-only permissions. `.secrets/` is ignored by Git. The script applies it as Secret `postgres-auth` in `stock-api-helm`; it does not put the secret in Helm values or chart templates. The local values file connects the API to the existing PostgreSQL service in `stock-api-lab`, so the lab does not create another database or PVC.
 
 Check deployment and logs:
 
@@ -64,23 +64,25 @@ bash scripts/k8s.sh status
 bash scripts/k8s.sh logs
 ```
 
-Check API health:
+Confirm the API readiness probe passes and the Service has a ready endpoint:
 
 ```bash
 bash scripts/k8s.sh smoke
 ```
 
-Or access the API manually in another terminal:
+In a cluster with a valid kubelet serving certificate, access the API from the workstation with port-forward:
 
 ```bash
-microk8s kubectl -n stock-api-lab port-forward svc/stock-api 13000:3000
+microk8s kubectl -n stock-api-helm port-forward svc/stock-api 13000:3000
 curl http://127.0.0.1:13000/health
 curl http://127.0.0.1:13000/ready
 ```
 
+If port-forward reports an x509 error about the node IP, the MicroK8s kubelet certificate does not match the node's current IP. The deployment can still be Ready; repair the node certificate/IP configuration before relying on port-forward.
+
 ## Configuration
 
-Default chart values use two API replicas and the cluster's default StorageClass. `values.local.yaml` reduces the API to one replica for a laptop and selects MicroK8s `microk8s-hostpath` storage. Edit image tag or resource limits in values, then run `bash scripts/k8s.sh install` to upgrade the release.
+Default chart values deploy PostgreSQL and use the cluster's default StorageClass. `values.local.yaml` reduces the API to one replica and uses the existing PostgreSQL service in `stock-api-lab`, avoiding extra database memory and disk use on the laptop. Edit image tag or resource limits in values, then run `bash scripts/k8s.sh install` to upgrade the release.
 
 For another Kubernetes cluster, set `K8S_VALUES_FILE` to a values file matching its StorageClass, and create the `postgres-auth` Secret in the target namespace before installing. Never commit real credentials or kubeconfig files.
 
@@ -90,8 +92,8 @@ Change the image tag in values, then:
 
 ```bash
 bash scripts/k8s.sh install
-microk8s helm3 history stock-api -n stock-api-lab
-microk8s helm3 rollback stock-api 1 -n stock-api-lab
+microk8s helm3 history stock-api -n stock-api-helm
+microk8s helm3 rollback stock-api 1 -n stock-api-helm
 ```
 
 Helm rollback restores Kubernetes resources and image configuration. It does not roll back database contents or schema changes.
@@ -114,4 +116,4 @@ GitHub Actions runs `helm lint --strict` and renders both default and local mani
 
 ## Current verification status
 
-The chart and workflow are prepared for local/hosted validation. A successful GitHub Actions run and a live cluster deployment are evidence to collect after the cluster is available; do not claim them as completed until they pass.
+The chart and workflow are validated by GitHub Actions. The local release connects to an existing PostgreSQL service; use the default chart values to deploy the complete API-plus-PostgreSQL stack into a fresh namespace.

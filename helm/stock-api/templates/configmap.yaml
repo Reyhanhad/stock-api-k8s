@@ -6,7 +6,7 @@ metadata:
     {{- include "stock-api.labels" . | nindent 4 }}
 data:
   PORT: "3000"
-  DB_HOST: {{ include "stock-api.postgresqlFullname" . | quote }}
-  DB_PORT: "5432"
+  DB_HOST: {{ default (include "stock-api.postgresqlFullname" .) .Values.database.host | quote }}
+  DB_PORT: {{ .Values.database.port | quote }}
   POSTGRES_USER: {{ .Values.postgresql.auth.username | quote }}
   POSTGRES_DB: {{ .Values.postgresql.auth.database | quote }}

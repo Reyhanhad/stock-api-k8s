@@ -1,6 +1,10 @@
 nameOverride: ""
 fullnameOverride: ""
 
+database:
+  host: ""
+  port: 5432
+
 api:
   replicaCount: 2
   image:

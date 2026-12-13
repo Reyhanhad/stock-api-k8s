@@ -41,7 +41,7 @@ spec:
               containerPort: {{ .Values.api.service.port }}
           envFrom:
             - configMapRef:
-                name: {{ include "stock-api.fullname" . }}
+                name: {{ include "stock-api.fullname" . }}-config
           env:
             - name: POSTGRES_PASSWORD
               valueFrom:

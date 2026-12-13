@@ -1,8 +1,9 @@
 api:
   replicaCount: 1
 
+database:
+  host: postgres.stock-api-lab.svc.cluster.local
+  port: 5432
+
 postgresql:
-  persistence:
-    enabled: true
-    storageClass: microk8s-hostpath
-    size: 1Gi
+  enabled: false
