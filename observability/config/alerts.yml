@@ -1,0 +1,24 @@
+groups:
+  - name: stock-api-availability
+    rules:
+      - alert: StockAPIDown
+        expr: up{job="stock-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Stock API metrics endpoint is unavailable
+          description: Prometheus has failed to scrape the Stock API for at least one minute.
+
+      - alert: StockAPIHigh5xxRate
+        expr: |
+          sum(rate(http_request_duration_seconds_count{job="stock-api",status_code=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(http_request_duration_seconds_count{job="stock-api"}[5m])), 0.001)
+          > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Stock API 5xx rate is above 5 percent
+          description: More than 5 percent of observed API requests returned a 5xx response for five minutes.

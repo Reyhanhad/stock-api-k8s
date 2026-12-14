@@ -7,7 +7,9 @@ on:
       - "values.local.yaml"
       - "gitops/stock-api/**"
       - "gitops/root/**"
+      - "observability/**"
       - "scripts/gitops.sh"
+      - "scripts/observability.sh"
       - ".github/workflows/helm.yml"
   push:
     branches: [main]
@@ -16,7 +18,9 @@ on:
       - "values.local.yaml"
       - "gitops/stock-api/**"
       - "gitops/root/**"
+      - "observability/**"
       - "scripts/gitops.sh"
+      - "scripts/observability.sh"
       - ".github/workflows/helm.yml"
   workflow_dispatch:
 
@@ -35,6 +39,11 @@ jobs:
         with:
           version: v3.17.3
 
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: v1.35.0
+
       - name: Lint chart
         run: helm lint helm/stock-api --strict
 
@@ -49,3 +58,9 @@ jobs:
 
       - name: Verify rendered manifests are non-empty
         run: test -s /tmp/rendered-default.yaml && test -s /tmp/rendered-local.yaml && test -s /tmp/rendered-gitops.yaml
+
+      - name: Render observability manifests
+        run: kubectl kustomize observability > /tmp/rendered-observability.yaml
+
+      - name: Verify observability files
+        run: test -s /tmp/rendered-observability.yaml && jq empty observability/config/stock-api-dashboard.json && bash -n scripts/observability.sh
