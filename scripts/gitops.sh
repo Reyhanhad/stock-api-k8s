@@ -43,9 +43,8 @@ case "${1:-}" in
     "${KUBECTL[@]}" -n "$NAMESPACE" get deployments,pods,services -o wide
     ;;
   drift-demo)
-    "${KUBECTL[@]}" -n "$NAMESPACE" label deployment/stock-api-gitops \
-      gitops-demo-drift=temporary --overwrite
-    echo "Argo CD self-heal should remove the temporary label within its reconciliation interval."
+    "${KUBECTL[@]}" -n "$NAMESPACE" scale deployment/stock-api-gitops --replicas=2
+    echo "Argo CD self-heal should restore the Git-declared replica count of 1."
     ;;
   *) usage; exit 2 ;;
 esac

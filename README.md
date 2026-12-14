@@ -129,14 +129,14 @@ bash scripts/gitops.sh status
 
 `bootstrap` copies the existing local password file into the isolated namespace and applies the Application manifest to the `argocd` namespace. Argo CD then creates the workload from Git. The repository is public, so Argo CD does not need a Git credential. Check for `Synced` and `Healthy` in the Application status and a Ready API pod in `stock-api-gitops`.
 
-To demonstrate drift correction without stopping the API, add an unmanaged label to its Deployment:
+To demonstrate drift correction without stopping the API, scale its Deployment to two replicas manually:
 
 ```bash
 bash scripts/gitops.sh drift-demo
 bash scripts/gitops.sh status
 ```
 
-Argo CD should remove the temporary label on its next self-heal reconciliation. To update the workload, change the chart or Application values in Git and push to `main`; Argo CD picks up the new revision and syncs it. The API deployment currently points at the existing database, so keep that service and its Secret valid while the GitOps release is running.
+Argo CD should restore the Git-declared replica count of one on its next self-heal reconciliation. To update the workload, change the chart or Application values in Git and push to `main`; Argo CD picks up the new revision and syncs it. The API deployment currently points at the existing database, so keep that service and its Secret valid while the GitOps release is running.
 
 ## Current verification status
 
