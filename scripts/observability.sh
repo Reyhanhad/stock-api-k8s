@@ -13,6 +13,7 @@ Usage: bash scripts/observability.sh <command>
 
 Commands:
   secret       Create the local Grafana password and Kubernetes Secret
+  rotate-password  Generate a fresh password, update the Secret, and restart Grafana
   status       Show the Argo CD app, workloads, and persistent volumes
   grafana      Port-forward Grafana to http://127.0.0.1:3000
   prometheus   Port-forward Prometheus to http://127.0.0.1:9090
@@ -28,14 +29,31 @@ case "$command" in
     chmod 700 "$SECRET_DIR"
     if [[ ! -s "$PASSWORD_FILE" ]]; then
       umask 077
-      openssl rand -hex 32 > "$PASSWORD_FILE"
-      chmod 600 "$PASSWORD_FILE"
+      openssl rand -hex 32 | tr -d '\r\n' > "$PASSWORD_FILE"
     fi
+    tr -d '\r\n' < "$PASSWORD_FILE" > "$PASSWORD_FILE.normalized"
+    mv "$PASSWORD_FILE.normalized" "$PASSWORD_FILE"
+    chmod 600 "$PASSWORD_FILE"
     "${KUBECTL[@]}" create namespace "$NAMESPACE" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
     "${KUBECTL[@]}" -n "$NAMESPACE" create secret generic grafana-admin \
       --from-file=admin-password="$PASSWORD_FILE" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
+    if "${KUBECTL[@]}" -n "$NAMESPACE" get deployment grafana >/dev/null 2>&1; then
+      "${KUBECTL[@]}" -n "$NAMESPACE" rollout restart deployment/grafana
+    fi
     echo "Grafana admin username: admin"
     echo "Password saved locally at .secrets/grafana-admin-password (ignored by Git)."
+    ;;
+  rotate-password)
+    command -v openssl >/dev/null || { echo "openssl is required" >&2; exit 1; }
+    mkdir -p "$SECRET_DIR"
+    chmod 700 "$SECRET_DIR"
+    umask 077
+    openssl rand -hex 32 | tr -d '\r\n' > "$PASSWORD_FILE"
+    "${KUBECTL[@]}" -n "$NAMESPACE" create secret generic grafana-admin \
+      --from-file=admin-password="$PASSWORD_FILE" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
+    "${KUBECTL[@]}" -n "$NAMESPACE" rollout restart deployment/grafana
+    echo "Grafana admin username: admin"
+    echo "A fresh password was saved locally at .secrets/grafana-admin-password (ignored by Git)."
     ;;
   status)
     "${KUBECTL[@]}" -n argocd get application stock-api-observability || true
