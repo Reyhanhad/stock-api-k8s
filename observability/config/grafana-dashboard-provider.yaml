@@ -1,0 +1,10 @@
+apiVersion: 1
+providers:
+  - name: Stock API
+    orgId: 1
+    folder: Stock API
+    type: file
+    disableDeletion: true
+    editable: true
+    options:
+      path: /etc/grafana/dashboards

@@ -112,13 +112,36 @@ microk8s kubectl -n stock-api-lab delete pvc stock-api-postgresql-data
 
 ## CI
 
-GitHub Actions runs `helm lint --strict` and renders both default and local manifests on relevant pull requests and pushes to `main`. It needs no cloud credentials. Local cluster deployment and end-to-end API checks are performed on the workstation with the commands above.
+GitHub Actions runs `helm lint --strict`, renders the Helm configurations and Kustomize observability manifests, and checks the dashboard JSON and helper script on relevant pull requests and pushes to `main`. It needs no cloud credentials. Local cluster deployment and end-to-end API checks are performed on the workstation with the commands above.
+
+## Kubernetes observability
+
+The observability lab adds Prometheus and Grafana to the existing MicroK8s GitOps deployment. Prometheus scrapes the Stock API's `/metrics` endpoint every 30 seconds; Grafana has a provisioned dashboard for request rate, p95 latency, and response status codes. Prometheus also evaluates rules for an unavailable API scrape and a sustained 5xx rate above 5 percent. These rules are visible in Prometheus; no notification receiver is configured in this lab.
+
+The stack uses one replica of each service, ClusterIP-only access, a 7-day Prometheus retention window, and small persistent volumes. It adds no cloud resources or public ingress. Grafana's admin password is generated locally and stored in an ignored `.secrets/` directory; it is supplied to Kubernetes as a Secret and is not stored in Git.
+
+Before merging the GitOps Application change, prepare the namespace and password Secret from the repository root:
+
+```bash
+bash scripts/observability.sh secret
+```
+
+After the PR is merged, Argo CD creates the `stock-api-observability` Application and deploys the stack. Check status and open Grafana:
+
+```bash
+bash scripts/observability.sh status
+bash scripts/observability.sh grafana
+```
+
+Open `http://127.0.0.1:3000`, sign in as `admin`, and get the password in a second terminal with `bash scripts/observability.sh password`. The dashboard is under **Dashboards → Stock API → Stock API Overview**. The first metrics samples may take up to a minute to appear. Stop port-forward with `Ctrl+C` when finished. Prometheus can be viewed at `http://127.0.0.1:9090` with `bash scripts/observability.sh prometheus`.
+
+The cluster must have a default StorageClass that can provision the 2 GiB Prometheus and 1 GiB Grafana claims. Deleting the observability Application does not prune resources automatically; PVCs should be reviewed before any intentional cleanup.
 
 ## GitOps with Argo CD
 
 The optional GitOps lab uses the existing Argo CD installation to continuously reconcile a second Stock API release. It runs in the separate `stock-api-gitops` namespace and connects to the PostgreSQL service in `stock-api-lab`. The existing Helm release in `stock-api-helm`, database, and the unrelated `poros-fe` Argo CD app are left alone.
 
-The root Argo CD Application in `gitops/root/application.yaml` reads `gitops/stock-api/application.yaml` from this repository. That child Application reads the Helm chart and `helm/stock-api/values-gitops.yaml`, creates the target namespace, and automatically syncs Git changes. The root app manages the child Application, so both the app configuration and workload configuration are tracked in Git. Edit the GitOps values file and push to change the running app. Self-healing is enabled so live changes to managed fields are corrected; automatic pruning is disabled to avoid deleting resources when a manifest is removed from Git. The database password stays in a Kubernetes Secret and is never committed.
+The root Argo CD Application in `gitops/root/application.yaml` reads the Applications under `gitops/stock-api/` from this repository. The Stock API child Application reads the Helm chart and `helm/stock-api/values-gitops.yaml`; the observability child reads the Kustomize resources in `observability/`. Both create their target namespace and automatically sync Git changes. The root app manages the child Applications, so app configuration and workload configuration are tracked in Git. Self-healing is enabled so live changes to managed fields are corrected; automatic pruning is disabled to avoid deleting resources when a manifest is removed from Git. The database and Grafana passwords stay in Kubernetes Secrets and are never committed.
 
 After the chart repository changes are pushed to GitHub, register the Application:
 
