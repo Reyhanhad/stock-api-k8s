@@ -116,9 +116,9 @@ GitHub Actions runs `helm lint --strict`, renders the Helm configurations and Ku
 
 ## Kubernetes observability
 
-The observability lab adds Prometheus and Grafana to the existing MicroK8s GitOps deployment. Prometheus scrapes the Stock API's `/metrics` endpoint every 30 seconds; Grafana has a provisioned dashboard for request rate, p95 latency, and response status codes. Prometheus also evaluates rules for an unavailable API scrape and a sustained 5xx rate above 5 percent. These rules are visible in Prometheus; no notification receiver is configured in this lab.
+The observability lab adds Prometheus, Alertmanager, and Grafana to the existing MicroK8s GitOps deployment. Prometheus scrapes the Stock API's `/metrics` endpoint every 30 seconds; Grafana has a provisioned dashboard for request rate, p95 latency, and response status codes. Prometheus evaluates rules for an unavailable API scrape and a sustained 5xx rate above 5 percent, then sends firing and resolved alerts to Telegram through Alertmanager.
 
-The stack uses one replica of each service, ClusterIP-only access, a 7-day Prometheus retention window, and small persistent volumes. It adds no cloud resources or public ingress. Grafana's admin password is generated locally and stored in an ignored `.secrets/` directory; it is supplied to Kubernetes as a Secret and is not stored in Git.
+The stack uses one replica of each service, ClusterIP-only access, a 7-day Prometheus retention window, and small persistent volumes. It adds no cloud resources or public ingress. Grafana's admin password is generated locally and stored in an ignored `.secrets/` directory; it is supplied to Kubernetes as a Secret and is not stored in Git. The Telegram bot token and chat ID are collected locally and stored in a Kubernetes Secret, never committed.
 
 Before merging the GitOps Application change, prepare the namespace and password Secret from the repository root:
 
@@ -126,14 +126,20 @@ Before merging the GitOps Application change, prepare the namespace and password
 bash scripts/observability.sh secret
 ```
 
-After the PR is merged, Argo CD creates the `stock-api-observability` Application and deploys the stack. Check status and open Grafana:
+Create a Telegram bot and chat, then configure the credentials before merging the Alertmanager change:
+
+```bash
+bash scripts/observability.sh telegram-secret
+```
+
+The script prompts for the bot token without displaying it and asks for the chat ID. After the PR is merged, Argo CD creates the `stock-api-observability` Application and deploys the stack. Check status and open Grafana:
 
 ```bash
 bash scripts/observability.sh status
-bash scripts/observability.sh grafana
+bash scripts/observability.sh grafana 13000
 ```
 
-Open `http://127.0.0.1:3000`, sign in as `admin`, and get the password in a second terminal with `bash scripts/observability.sh password`. The dashboard is under **Dashboards → Stock API → Stock API Overview**. The first metrics samples may take up to a minute to appear. Stop port-forward with `Ctrl+C` when finished. Prometheus can be viewed at `http://127.0.0.1:9090` with `bash scripts/observability.sh prometheus`.
+Open `http://127.0.0.1:13000`, sign in as `admin`, and get the password in a second terminal with `bash scripts/observability.sh password`. The dashboard is under **Dashboards → Stock API → Stock API Overview**. The first metrics samples may take up to a minute to appear. Stop port-forward with `Ctrl+C` when finished. Prometheus can be viewed at `http://127.0.0.1:19090` with `bash scripts/observability.sh prometheus 19090`.
 
 The cluster must have a default StorageClass that can provision the 2 GiB Prometheus and 1 GiB Grafana claims. Deleting the observability Application does not prune resources automatically; PVCs should be reviewed before any intentional cleanup.
 

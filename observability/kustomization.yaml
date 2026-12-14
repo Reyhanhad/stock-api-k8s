@@ -4,6 +4,7 @@ namespace: observability
 resources:
   - namespace.yaml
   - prometheus.yaml
+  - alertmanager.yaml
   - grafana.yaml
 configMapGenerator:
   - name: prometheus-config
