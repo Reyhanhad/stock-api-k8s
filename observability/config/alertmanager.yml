@@ -1,0 +1,23 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: telegram
+  group_by: [alertname, job]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+
+receivers:
+  - name: telegram
+    telegram_configs:
+      - bot_token_file: /etc/alertmanager/config/bot-token
+        chat_id: 0
+        parse_mode: HTML
+        send_resolved: true
+        message: |-
+          {{ range .Alerts }}
+          <b>{{ .Labels.alertname }}</b> ({{ .Status }})
+          {{ .Annotations.summary }}
+          {{ .Annotations.description }}
+          {{ end }}
