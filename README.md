@@ -190,3 +190,5 @@ To enable this integration, create a GitHub fine-grained personal access token l
 ## Current verification status
 
 The chart and workflow are validated by GitHub Actions. The local release connects to an existing PostgreSQL service; use the default chart values to deploy the complete API-plus-PostgreSQL stack into a fresh namespace.
+
+For a concise architecture overview, verified outcomes, and CV-ready project bullets, see [the portfolio summary](docs/portfolio-summary.md).
