@@ -112,7 +112,7 @@ microk8s kubectl -n stock-api-lab delete pvc stock-api-postgresql-data
 
 ## CI
 
-GitHub Actions runs `helm lint --strict`, renders the Helm configurations and Kustomize observability manifests, and checks the dashboard JSON and helper script on relevant pull requests and pushes to `main`. It needs no cloud credentials. Local cluster deployment and end-to-end API checks are performed on the workstation with the commands above.
+GitHub Actions runs `helm lint --strict`, renders the Helm configurations and Kustomize observability manifests, and checks the dashboard JSON and helper script on relevant pull requests and pushes to `main`. Trivy scans the rendered Kubernetes manifests and blocks HIGH or CRITICAL misconfigurations; its JSON report is retained as a workflow artifact for 14 days. The workflow needs no cloud credentials. Local cluster deployment and end-to-end API checks are performed on the workstation with the commands above.
 
 ## Kubernetes observability
 
