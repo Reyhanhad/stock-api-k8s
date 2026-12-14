@@ -17,6 +17,9 @@ metadata:
   name: prometheus
 spec:
   replicas: 1
+  # Prometheus uses a single-writer PVC; stop the old pod before starting its replacement.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: prometheus
