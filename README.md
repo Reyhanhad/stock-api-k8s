@@ -129,14 +129,20 @@ bash scripts/gitops.sh status
 
 `bootstrap` copies the existing local password file into the isolated namespace and applies the root Application once to the `argocd` namespace. The root app then creates or updates the child Application from Git, which manages the workload. The repository is public, so Argo CD does not need a Git credential. Check that both Applications are `Synced` and `Healthy`, and that the API pod is Ready in `stock-api-gitops`.
 
+### Demonstrate drift correction
+
 To demonstrate drift correction without stopping the API, scale its Deployment to two replicas manually:
 
 ```bash
 bash scripts/gitops.sh drift-demo
-bash scripts/gitops.sh status
+watch -n 3 bash scripts/gitops.sh status
 ```
 
-Argo CD should restore the Git-declared replica count of one on its next self-heal reconciliation. To update the workload, change the chart or Application values in Git and push to `main`; Argo CD picks up the new revision and syncs it. The API deployment currently points at the existing database, so keep that service and its Secret valid while the GitOps release is running.
+Argo CD should restore the Git-declared replica count of one on its next self-heal reconciliation. Stop `watch` with `Ctrl+C` after the Deployment returns to `1/1` and the Applications show `Synced` and `Healthy`.
+
+**Latest lab result (December 14, 2026):** after the Deployment was manually scaled to two replicas, Argo CD self-healed it back to one. The root and workload Applications remained `Synced` and `Healthy`, and the single API pod was `Running` and Ready. This confirms that Git is the source of truth for the managed replica count.
+
+To update the workload, change the chart or Application values in Git and push to `main`; Argo CD picks up the new revision and syncs it. The API deployment currently points at the existing database, so keep that service and its Secret valid while the GitOps release is running.
 
 ## Current verification status
 
