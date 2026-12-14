@@ -114,6 +114,30 @@ microk8s kubectl -n stock-api-lab delete pvc stock-api-postgresql-data
 
 GitHub Actions runs `helm lint --strict` and renders both default and local manifests on relevant pull requests and pushes to `main`. It needs no cloud credentials. Local cluster deployment and end-to-end API checks are performed on the workstation with the commands above.
 
+## GitOps with Argo CD
+
+The optional GitOps lab uses the existing Argo CD installation to continuously reconcile a second Stock API release. It runs in the separate `stock-api-gitops` namespace and connects to the PostgreSQL service in `stock-api-lab`. The existing Helm release in `stock-api-helm`, database, and the unrelated `poros-fe` Argo CD app are left alone.
+
+The Argo CD Application is tracked in `gitops/stock-api/application.yaml`. It reads the Helm chart from this repository's `main` branch, creates the target namespace, and automatically syncs Git changes. Self-healing is enabled so live changes to managed fields are corrected; automatic pruning is disabled to avoid deleting resources when a manifest is removed from Git. The database password stays in a Kubernetes Secret and is never committed.
+
+After the chart repository changes are pushed to GitHub, register the Application:
+
+```bash
+bash scripts/gitops.sh bootstrap
+bash scripts/gitops.sh status
+```
+
+`bootstrap` copies the existing local password file into the isolated namespace and applies the Application manifest to the `argocd` namespace. Argo CD then creates the workload from Git. The repository is public, so Argo CD does not need a Git credential. Check for `Synced` and `Healthy` in the Application status and a Ready API pod in `stock-api-gitops`.
+
+To demonstrate drift correction without stopping the API, add an unmanaged label to its Deployment:
+
+```bash
+bash scripts/gitops.sh drift-demo
+bash scripts/gitops.sh status
+```
+
+Argo CD should remove the temporary label on its next self-heal reconciliation. To update the workload, change the chart or Application values in Git and push to `main`; Argo CD picks up the new revision and syncs it. The API deployment currently points at the existing database, so keep that service and its Secret valid while the GitOps release is running.
+
 ## Current verification status
 
 The chart and workflow are validated by GitHub Actions. The local release connects to an existing PostgreSQL service; use the default chart values to deploy the complete API-plus-PostgreSQL stack into a fresh namespace.
