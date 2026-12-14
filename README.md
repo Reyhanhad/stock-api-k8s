@@ -141,6 +141,14 @@ bash scripts/observability.sh grafana 13000
 
 Open `http://127.0.0.1:13000`, sign in as `admin`, and get the password in a second terminal with `bash scripts/observability.sh password`. The dashboard is under **Dashboards → Stock API → Stock API Overview**. The first metrics samples may take up to a minute to appear. Stop port-forward with `Ctrl+C` when finished. Prometheus can be viewed at `http://127.0.0.1:19090` with `bash scripts/observability.sh prometheus 19090`.
 
+### Verified results
+
+The local MicroK8s deployment was verified on December 15, 2026: Prometheus and Alertmanager were both `1/1 Ready`, the Prometheus and Stock API scrape targets were `UP`, and a synthetic alert sent through Alertmanager arrived in the configured Telegram chat. Prometheus uses the `Recreate` deployment strategy because its TSDB uses a single-writer persistent volume; this avoids starting a replacement process while the old process still holds the database lock.
+
+![Stock API Grafana dashboard showing request rate, p95 latency, and response status codes](docs/screenshots/grafana-stock-api-dashboard.png)
+
+![Prometheus targets showing Prometheus and Stock API endpoints as UP](docs/screenshots/prometheus-targets-up.png)
+
 The cluster must have a default StorageClass that can provision the 2 GiB Prometheus and 1 GiB Grafana claims. Deleting the observability Application does not prune resources automatically; PVCs should be reviewed before any intentional cleanup.
 
 ## GitOps with Argo CD
