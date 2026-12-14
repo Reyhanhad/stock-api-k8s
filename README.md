@@ -118,7 +118,7 @@ GitHub Actions runs `helm lint --strict` and renders both default and local mani
 
 The optional GitOps lab uses the existing Argo CD installation to continuously reconcile a second Stock API release. It runs in the separate `stock-api-gitops` namespace and connects to the PostgreSQL service in `stock-api-lab`. The existing Helm release in `stock-api-helm`, database, and the unrelated `poros-fe` Argo CD app are left alone.
 
-The Argo CD Application is tracked in `gitops/stock-api/application.yaml`. It reads the Helm chart and `helm/stock-api/values-gitops.yaml` from this repository's `main` branch, creates the target namespace, and automatically syncs Git changes. Edit the GitOps values file and push to change the running app. Self-healing is enabled so live changes to managed fields are corrected; automatic pruning is disabled to avoid deleting resources when a manifest is removed from Git. The database password stays in a Kubernetes Secret and is never committed.
+The root Argo CD Application in `gitops/root/application.yaml` reads `gitops/stock-api/application.yaml` from this repository. That child Application reads the Helm chart and `helm/stock-api/values-gitops.yaml`, creates the target namespace, and automatically syncs Git changes. The root app manages the child Application, so both the app configuration and workload configuration are tracked in Git. Edit the GitOps values file and push to change the running app. Self-healing is enabled so live changes to managed fields are corrected; automatic pruning is disabled to avoid deleting resources when a manifest is removed from Git. The database password stays in a Kubernetes Secret and is never committed.
 
 After the chart repository changes are pushed to GitHub, register the Application:
 
@@ -127,7 +127,7 @@ bash scripts/gitops.sh bootstrap
 bash scripts/gitops.sh status
 ```
 
-`bootstrap` copies the existing local password file into the isolated namespace and applies the Application manifest to the `argocd` namespace. Argo CD then creates the workload from Git. The repository is public, so Argo CD does not need a Git credential. Check for `Synced` and `Healthy` in the Application status and a Ready API pod in `stock-api-gitops`.
+`bootstrap` copies the existing local password file into the isolated namespace and applies the root Application once to the `argocd` namespace. The root app then creates or updates the child Application from Git, which manages the workload. The repository is public, so Argo CD does not need a Git credential. Check that both Applications are `Synced` and `Healthy`, and that the API pod is Ready in `stock-api-gitops`.
 
 To demonstrate drift correction without stopping the API, scale its Deployment to two replicas manually:
 
