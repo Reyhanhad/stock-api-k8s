@@ -2,7 +2,7 @@
 api:
   replicaCount: 1
   image:
-    tag: db285aa9b07539543ba7d501fbc73c66c05b5c20
+    tag: 636b17bdabef303a168ae8712fb1f94977e790fa
 
 database:
   host: postgres.stock-api-lab.svc.cluster.local
