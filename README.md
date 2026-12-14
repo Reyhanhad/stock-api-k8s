@@ -149,6 +149,8 @@ The local MicroK8s deployment was verified on December 15, 2026: Prometheus and 
 
 ![Prometheus targets showing Prometheus and Stock API endpoints as UP](docs/screenshots/prometheus-targets-up.png)
 
+![Telegram chat showing the synthetic Alertmanager test alert delivered by the bot](docs/screenshots/telegram-alert-delivered.png)
+
 The cluster must have a default StorageClass that can provision the 2 GiB Prometheus and 1 GiB Grafana claims. Deleting the observability Application does not prune resources automatically; PVCs should be reviewed before any intentional cleanup.
 
 ## GitOps with Argo CD
