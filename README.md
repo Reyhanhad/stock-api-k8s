@@ -118,7 +118,7 @@ GitHub Actions runs `helm lint --strict` and renders both default and local mani
 
 The optional GitOps lab uses the existing Argo CD installation to continuously reconcile a second Stock API release. It runs in the separate `stock-api-gitops` namespace and connects to the PostgreSQL service in `stock-api-lab`. The existing Helm release in `stock-api-helm`, database, and the unrelated `poros-fe` Argo CD app are left alone.
 
-The Argo CD Application is tracked in `gitops/stock-api/application.yaml`. It reads the Helm chart from this repository's `main` branch, creates the target namespace, and automatically syncs Git changes. Self-healing is enabled so live changes to managed fields are corrected; automatic pruning is disabled to avoid deleting resources when a manifest is removed from Git. The database password stays in a Kubernetes Secret and is never committed.
+The Argo CD Application is tracked in `gitops/stock-api/application.yaml`. It reads the Helm chart and `helm/stock-api/values-gitops.yaml` from this repository's `main` branch, creates the target namespace, and automatically syncs Git changes. Edit the GitOps values file and push to change the running app. Self-healing is enabled so live changes to managed fields are corrected; automatic pruning is disabled to avoid deleting resources when a manifest is removed from Git. The database password stays in a Kubernetes Secret and is never committed.
 
 After the chart repository changes are pushed to GitHub, register the Application:
 

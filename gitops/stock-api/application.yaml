@@ -10,14 +10,8 @@ spec:
     targetRevision: main
     path: helm/stock-api
     helm:
-      values: |
-        api:
-          replicaCount: 1
-        database:
-          host: postgres.stock-api-lab.svc.cluster.local
-          port: 5432
-        postgresql:
-          enabled: false
+      valueFiles:
+        - values-gitops.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: stock-api-gitops

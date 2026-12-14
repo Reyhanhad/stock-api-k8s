@@ -43,14 +43,7 @@ jobs:
         run: helm template stock-api helm/stock-api --namespace stock-api-lab -f values.local.yaml > /tmp/rendered-local.yaml
 
       - name: Render manifests with GitOps values
-        run: >-
-          helm template stock-api-gitops helm/stock-api
-          --namespace stock-api-gitops
-          --set api.replicaCount=1
-          --set database.host=postgres.stock-api-lab.svc.cluster.local
-          --set database.port=5432
-          --set postgresql.enabled=false
-          > /tmp/rendered-gitops.yaml
+        run: helm template stock-api-gitops helm/stock-api --namespace stock-api-gitops -f helm/stock-api/values-gitops.yaml > /tmp/rendered-gitops.yaml
 
       - name: Verify rendered manifests are non-empty
         run: test -s /tmp/rendered-default.yaml && test -s /tmp/rendered-local.yaml && test -s /tmp/rendered-gitops.yaml

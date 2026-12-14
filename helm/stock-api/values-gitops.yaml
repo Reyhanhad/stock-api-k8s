@@ -1,0 +1,10 @@
+# Argo CD values for the local GitOps lab. Keep the DB password in a Kubernetes Secret.
+api:
+  replicaCount: 1
+
+database:
+  host: postgres.stock-api-lab.svc.cluster.local
+  port: 5432
+
+postgresql:
+  enabled: false
