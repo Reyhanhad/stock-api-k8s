@@ -81,6 +81,7 @@ spec:
           imagePullPolicy: {{ .Values.postgresql.image.pullPolicy }}
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
           ports:
@@ -124,10 +125,18 @@ spec:
             - name: init
               mountPath: /docker-entrypoint-initdb.d
               readOnly: true
+            - name: runtime
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: init
           configMap:
             name: {{ include "stock-api.postgresqlFullname" . }}-init
+        - name: runtime
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
         {{- if .Values.postgresql.persistence.enabled }}
         - name: data
           persistentVolumeClaim:

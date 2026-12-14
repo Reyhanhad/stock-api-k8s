@@ -64,3 +64,29 @@ jobs:
 
       - name: Verify observability files
         run: test -s /tmp/rendered-observability.yaml && test -s observability/config/alertmanager.yml && jq empty observability/config/stock-api-dashboard.json && bash -n scripts/observability.sh
+
+      - name: Prepare rendered manifests for security scanning
+        run: |
+          mkdir -p "$RUNNER_TEMP/stock-api-k8s-manifests"
+          cp /tmp/rendered-default.yaml /tmp/rendered-local.yaml \
+            /tmp/rendered-gitops.yaml /tmp/rendered-observability.yaml \
+            "$RUNNER_TEMP/stock-api-k8s-manifests/"
+
+      - name: Scan rendered Kubernetes manifests for misconfigurations
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: ${{ runner.temp }}/stock-api-k8s-manifests
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: json
+          output: trivy-k8s-config-results.json
+
+      - name: Upload Kubernetes configuration scan report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: trivy-kubernetes-config-report
+          path: trivy-k8s-config-results.json
+          if-no-files-found: ignore
+          retention-days: 14
