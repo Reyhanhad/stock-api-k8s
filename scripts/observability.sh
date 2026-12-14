@@ -21,6 +21,18 @@ Commands:
 EOF
 }
 
+reset_grafana_password() {
+  if "${KUBECTL[@]}" -n "$NAMESPACE" get deployment grafana >/dev/null 2>&1; then
+    "${KUBECTL[@]}" -n "$NAMESPACE" rollout restart deployment/grafana
+    "${KUBECTL[@]}" -n "$NAMESPACE" rollout status deployment/grafana --timeout=120s
+    "${KUBECTL[@]}" -n "$NAMESPACE" get secret grafana-admin \
+      -o jsonpath='{.data.admin-password}' | base64 -d | \
+      "${KUBECTL[@]}" -n "$NAMESPACE" exec -i deployment/grafana -- \
+        grafana cli admin reset-admin-password --password-from-stdin >/dev/null
+    echo "Grafana admin password and stored account password have been updated."
+  fi
+}
+
 command="${1:-}"
 case "$command" in
   secret)
@@ -37,9 +49,7 @@ case "$command" in
     "${KUBECTL[@]}" create namespace "$NAMESPACE" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
     "${KUBECTL[@]}" -n "$NAMESPACE" create secret generic grafana-admin \
       --from-file=admin-password="$PASSWORD_FILE" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
-    if "${KUBECTL[@]}" -n "$NAMESPACE" get deployment grafana >/dev/null 2>&1; then
-      "${KUBECTL[@]}" -n "$NAMESPACE" rollout restart deployment/grafana
-    fi
+    reset_grafana_password
     echo "Grafana admin username: admin"
     echo "Password saved locally at .secrets/grafana-admin-password (ignored by Git)."
     ;;
@@ -51,7 +61,7 @@ case "$command" in
     openssl rand -hex 32 | tr -d '\r\n' > "$PASSWORD_FILE"
     "${KUBECTL[@]}" -n "$NAMESPACE" create secret generic grafana-admin \
       --from-file=admin-password="$PASSWORD_FILE" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
-    "${KUBECTL[@]}" -n "$NAMESPACE" rollout restart deployment/grafana
+    reset_grafana_password
     echo "Grafana admin username: admin"
     echo "A fresh password was saved locally at .secrets/grafana-admin-password (ignored by Git)."
     ;;
