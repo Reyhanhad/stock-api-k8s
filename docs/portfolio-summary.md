@@ -22,16 +22,4 @@ This is a local Kubernetes project. It does not run on AWS, Azure, or another pa
 - A synthetic Alertmanager test alert arrived in the configured Telegram chat.
 - The Trivy configuration scan passed in GitHub Actions after hardening the PostgreSQL container. The workflow passed for PR #8 and again on `main` after merge.
 
-## CV-ready experience
-
-**Stock API Kubernetes Platform Lab — DevOps / Platform Engineering Project**
-
-- Deployed a containerized REST API to MicroK8s using Helm, with Kubernetes Services, health probes, resource limits, and persistent storage for PostgreSQL.
-- Implemented GitOps delivery with Argo CD Applications, automated synchronization, and self-healing; verified recovery from configuration drift.
-- Built an observability stack with Prometheus, Grafana, and Alertmanager, including API metrics dashboards and Telegram notifications for availability and elevated 5xx errors.
-- Added GitHub Actions validation for rendered Helm and Kustomize manifests and a Trivy gate that blocks HIGH and CRITICAL Kubernetes misconfigurations.
-- Hardened the PostgreSQL workload with a read-only root filesystem and dedicated writable data and runtime mounts.
-
-**Technology:** Kubernetes, MicroK8s, Helm, Argo CD, Prometheus, Grafana, Alertmanager, GitHub Actions, Trivy, PostgreSQL, GitOps.
-
 Repository: <https://github.com/Reyhanhad/stock-api-k8s>
