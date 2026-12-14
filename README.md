@@ -144,6 +144,12 @@ Argo CD should restore the Git-declared replica count of one on its next self-he
 
 To update the workload, change the chart or Application values in Git and push to `main`; Argo CD picks up the new revision and syncs it. The API deployment currently points at the existing database, so keep that service and its Secret valid while the GitOps release is running.
 
+### CI to GitOps image promotion
+
+On each successful `main` build, the Stock API workflow publishes the image under its full commit SHA and opens a pull request in this repository to update `helm/stock-api/values-gitops.yaml`. The Helm validation workflow runs on that pull request. Review and merge it to let Argo CD deploy the new image. This keeps promotion reviewable and prevents an unverified or failed build from being deployed automatically.
+
+To enable this integration, create a GitHub fine-grained personal access token limited to `Reyhanhad/stock-api-k8s`, with **Contents: Read and write** and **Pull requests: Read and write** permissions. Add it to the `Reyhanhad/stock-api` repository as the Actions secret `GITOPS_REPO_TOKEN`. Until that secret exists, Stock API builds remain successful and the GitOps update step is skipped. Never put the token in a file or commit it.
+
 ## Current verification status
 
 The chart and workflow are validated by GitHub Actions. The local release connects to an existing PostgreSQL service; use the default chart values to deploy the complete API-plus-PostgreSQL stack into a fresh namespace.
