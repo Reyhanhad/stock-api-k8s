@@ -50,3 +50,23 @@ postgresql:
     limits:
       cpu: 500m
       memory: 512Mi
+
+# Optional PostgreSQL logical backups. Disabled unless explicitly enabled.
+backup:
+  enabled: false
+  schedule: "0 2 * * *" # CronJob timezone is UTC unless cluster/controller says otherwise.
+  retentionDays: 7
+  image:
+    repository: postgres
+    tag: 17.11-alpine
+    pullPolicy: IfNotPresent
+  storage:
+    size: 2Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi

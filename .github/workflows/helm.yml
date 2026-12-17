@@ -59,6 +59,15 @@ jobs:
       - name: Verify rendered manifests are non-empty
         run: test -s /tmp/rendered-default.yaml && test -s /tmp/rendered-local.yaml && test -s /tmp/rendered-gitops.yaml
 
+      - name: Verify backups are enabled only for local Helm values
+        run: |
+          grep -q '^kind: CronJob$' /tmp/rendered-local.yaml
+          grep -q '^  name: stock-api-backup$' /tmp/rendered-local.yaml
+          grep -q '^  name: stock-api-backups$' /tmp/rendered-local.yaml
+          ! grep -q '^kind: CronJob$' /tmp/rendered-default.yaml
+          ! grep -q '^kind: CronJob$' /tmp/rendered-gitops.yaml
+          bash -n scripts/backup.sh
+
       - name: Render observability manifests
         run: kubectl kustomize observability > /tmp/rendered-observability.yaml
 
@@ -71,6 +80,8 @@ jobs:
           cp /tmp/rendered-default.yaml /tmp/rendered-local.yaml \
             /tmp/rendered-gitops.yaml /tmp/rendered-observability.yaml \
             "$RUNNER_TEMP/stock-api-k8s-manifests/"
+          cp manifests/backup-restore-test-job.yaml.tpl \
+            "$RUNNER_TEMP/stock-api-k8s-manifests/backup-restore-test-job.yaml"
 
       - name: Scan rendered Kubernetes manifests for misconfigurations
         uses: aquasecurity/trivy-action@v0.36.0
