@@ -73,6 +73,42 @@ Confirm the API readiness probe passes and the Service has a ready endpoint:
 bash scripts/k8s.sh smoke
 ```
 
+## PostgreSQL backup and restore test
+
+The local values enable a daily PostgreSQL logical backup at 02:00 UTC (09:00
+WIB). A Kubernetes CronJob runs `pg_dump` in PostgreSQL's custom archive format,
+checks the archive with `pg_restore --list`, writes a SHA-256 checksum, and
+removes backup files older than seven days. The backup password is read from
+Secret `postgres-auth`; it is never placed in the manifest or logs.
+
+Backups are stored on a separate 2 GiB PVC named `stock-api-backups` in the
+`stock-api-helm` namespace. The database itself is the existing PostgreSQL
+service in `stock-api-lab`, shared by the local and GitOps API deployments. The
+backup volume is retained when the Helm release is uninstalled. Because this is
+a local host-path volume, it protects against some database and pod failures,
+but it does not protect against loss of the Kubernetes node or disk. Copy
+backups to independent off-cluster storage before treating this as disaster
+recovery.
+
+Check the CronJob and run an immediate backup:
+
+```bash
+bash scripts/backup.sh status
+bash scripts/backup.sh run
+```
+
+Verify the newest backup by restoring it into a temporary, isolated PostgreSQL
+database. This does not modify the live database; the temporary Job and data
+are removed automatically after one hour:
+
+```bash
+bash scripts/backup.sh restore-test
+```
+
+The restore check validates the checksum, restores the archive, then confirms
+that the `products`, `stock_movements`, and database migration tables can be
+read. The job log reports row counts without printing product names or secrets.
+
 In a cluster with a valid kubelet serving certificate, access the API from the workstation with port-forward:
 
 ```bash
