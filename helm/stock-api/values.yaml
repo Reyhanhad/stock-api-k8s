@@ -7,6 +7,9 @@ database:
 
 api:
   replicaCount: 2
+  auth:
+    existingSecret: stock-api-write-auth
+    secretKey: API_WRITE_KEY
   image:
     repository: ghcr.io/reyhanhad/stock-api
     tag: 636b17bdabef303a168ae8712fb1f94977e790fa

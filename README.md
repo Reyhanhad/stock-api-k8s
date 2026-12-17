@@ -51,11 +51,14 @@ From the repository root:
 
 ```bash
 bash scripts/k8s.sh secret
+bash scripts/k8s.sh write-secret
 bash scripts/k8s.sh lint
 bash scripts/k8s.sh install
 ```
 
 The password is generated in `.secrets/postgres-password` with owner-only permissions. `.secrets/` is ignored by Git. The script applies it as Secret `postgres-auth` in `stock-api-helm`; it does not put the secret in Helm values or chart templates. The local values file connects the API to the existing PostgreSQL service in `stock-api-lab`, so the lab does not create another database or PVC.
+
+`write-secret` securely prompts for the `API_WRITE_KEY` generated in the `stock-api` repository's local `.env`. Paste it at the hidden prompt; the script stores it in `.secrets/api-write-key` with owner-only permissions and creates or updates Secret `stock-api-write-auth` in both `stock-api-helm` and `stock-api-gitops`. The key is not shown or committed. The Helm Deployment reads it into `API_WRITE_KEY` from the Secret. Re-running `write-secret` rotates the key and restarts any existing API Deployment in those namespaces.
 
 Check deployment and logs:
 
@@ -84,7 +87,7 @@ If port-forward reports an x509 error about the node IP, the MicroK8s kubelet ce
 
 Default chart values deploy PostgreSQL and use the cluster's default StorageClass. `values.local.yaml` reduces the API to one replica and uses the existing PostgreSQL service in `stock-api-lab`, avoiding extra database memory and disk use on the laptop. Edit image tag or resource limits in values, then run `bash scripts/k8s.sh install` to upgrade the release.
 
-For another Kubernetes cluster, set `K8S_VALUES_FILE` to a values file matching its StorageClass, and create the `postgres-auth` Secret in the target namespace before installing. Never commit real credentials or kubeconfig files.
+For another Kubernetes cluster, set `K8S_VALUES_FILE` to a values file matching its StorageClass, and create both the `postgres-auth` and `stock-api-write-auth` Secrets in the target namespace before installing. Never commit real credentials or kubeconfig files.
 
 ## Upgrade and rollback
 
@@ -160,11 +163,12 @@ The root Argo CD Application in `gitops/root/application.yaml` reads the Applica
 After the chart repository changes are pushed to GitHub, register the Application:
 
 ```bash
+bash scripts/k8s.sh write-secret
 bash scripts/gitops.sh bootstrap
 bash scripts/gitops.sh status
 ```
 
-`bootstrap` copies the existing local password file into the isolated namespace and applies the root Application once to the `argocd` namespace. The root app then creates or updates the child Application from Git, which manages the workload. The repository is public, so Argo CD does not need a Git credential. Check that both Applications are `Synced` and `Healthy`, and that the API pod is Ready in `stock-api-gitops`.
+`bootstrap` copies the existing local password and API write key files into the isolated namespace and applies the root Application once to the `argocd` namespace. The root app then creates or updates the child Application from Git, which manages the workload. The repository is public, so Argo CD does not need a Git credential. Check that both Applications are `Synced` and `Healthy`, and that the API pod is Ready in `stock-api-gitops`.
 
 ### Demonstrate drift correction
 
