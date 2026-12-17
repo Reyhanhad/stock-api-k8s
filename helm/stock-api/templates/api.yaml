@@ -48,6 +48,11 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.postgresql.auth.existingSecret }}
                   key: {{ .Values.postgresql.auth.secretKey }}
+            - name: API_WRITE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.api.auth.existingSecret }}
+                  key: {{ .Values.api.auth.secretKey }}
           resources:
             {{- toYaml .Values.api.resources | nindent 12 }}
           startupProbe:

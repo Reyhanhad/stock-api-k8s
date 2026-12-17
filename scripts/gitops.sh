@@ -5,6 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NAMESPACE="stock-api-gitops"
 ROOT_APP_MANIFEST="$ROOT_DIR/gitops/root/application.yaml"
 SECRET_FILE="$ROOT_DIR/.secrets/postgres-password"
+API_WRITE_KEY_FILE="$ROOT_DIR/.secrets/api-write-key"
 if command -v microk8s >/dev/null 2>&1; then
   KUBECTL=(microk8s kubectl)
 elif [[ -x /var/lib/snapd/snap/bin/microk8s ]]; then
@@ -31,9 +32,16 @@ case "${1:-}" in
       echo "Missing .secrets/postgres-password. Run 'bash scripts/k8s.sh secret' first." >&2
       exit 1
     }
+    [[ -s "$API_WRITE_KEY_FILE" ]] || {
+      echo "Missing .secrets/api-write-key. Run 'bash scripts/k8s.sh write-secret' first." >&2
+      exit 1
+    }
     "${KUBECTL[@]}" create namespace "$NAMESPACE" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
     "${KUBECTL[@]}" -n "$NAMESPACE" create secret generic postgres-auth \
       --from-file=POSTGRES_PASSWORD="$SECRET_FILE" \
+      --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
+    "${KUBECTL[@]}" -n "$NAMESPACE" create secret generic stock-api-write-auth \
+      --from-file=API_WRITE_KEY="$API_WRITE_KEY_FILE" \
       --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
     "${KUBECTL[@]}" apply -f "$ROOT_APP_MANIFEST"
     echo "Root Argo CD Application registered. It manages the Stock API Application from Git."
