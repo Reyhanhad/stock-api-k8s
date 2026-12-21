@@ -37,7 +37,9 @@ wait_for_job() {
     "${KUBECTL[@]}" -n "$NAMESPACE" logs --all-containers "job/$job_name" || true
     exit 1
   fi
-  "${KUBECTL[@]}" -n "$NAMESPACE" logs --all-containers "job/$job_name"
+  if ! "${KUBECTL[@]}" -n "$NAMESPACE" logs --all-containers "job/$job_name"; then
+    echo "Job completed successfully, but its logs could not be fetched from the node." >&2
+  fi
 }
 
 write_remote_secret() {

@@ -51,16 +51,17 @@ spec:
                     *) echo "Invalid backup marker" >&2; exit 1 ;;
                   esac
                   destination="offsite:${BUCKET}/${PREFIX}"
+                  verify_dir="/tmp/offsite-verify"
+                  mkdir -p "$verify_dir"
+                  cp "/backups/$file" "$verify_dir/$file"
+                  cp "/backups/$file.sha256" "$verify_dir/$file.sha256"
                   rclone copyto "/backups/$file" "$destination/$file"
                   rclone copyto "/backups/$file.sha256" "$destination/$file.sha256"
-                  rclone check "/backups/$file" "$destination/$file" --download
-                  rclone check "/backups/$file.sha256" "$destination/$file.sha256" --download
+                  rclone check "$verify_dir" "$destination" --download --one-way
                   echo "Offsite backup uploaded and verified: $file"
               env:
                 - name: HOME
                   value: /tmp
-                - name: RCLONE_CONFIG
-                  value: /tmp/rclone.conf
                 - name: RCLONE_CONFIG_OFFSITE_TYPE
                   value: s3
                 - name: RCLONE_CONFIG_OFFSITE_PROVIDER
