@@ -75,11 +75,11 @@ bash scripts/k8s.sh smoke
 
 ## PostgreSQL backup and restore test
 
-The local values enable a daily PostgreSQL logical backup at 02:00 UTC (09:00
-WIB). A Kubernetes CronJob runs `pg_dump` in PostgreSQL's custom archive format,
-checks the archive with `pg_restore --list`, writes a SHA-256 checksum, and
-removes backup files older than seven days. The backup password is read from
-Secret `postgres-auth`; it is never placed in the manifest or logs.
+The local values enable a daily PostgreSQL logical backup at 02:00 WIB. A
+Kubernetes CronJob runs `pg_dump` in PostgreSQL's custom archive format, checks
+the archive with `pg_restore --list`, writes a SHA-256 checksum, and removes
+backup files older than seven days. The backup password is read from Secret
+`postgres-auth`; it is never placed in the manifest or logs.
 
 Backups are stored on a separate 2 GiB PVC named `stock-api-backups` in the
 `stock-api-helm` namespace. The database itself is the existing PostgreSQL
@@ -108,6 +108,48 @@ bash scripts/backup.sh restore-test
 The restore check validates the checksum, restores the archive, then confirms
 that the `products`, `stock_movements`, and database migration tables can be
 read. The job log reports row counts without printing product names or secrets.
+
+### Optional off-cluster copy
+
+The chart can also copy each verified archive and its SHA-256 file to an
+S3-compatible object store. This is disabled by default. When enabled, the Job
+runs the database dump first, uploads the new archive over HTTPS, downloads the
+remote copy for an integrity check, then reports success. The database password
+and object-store credentials are supplied through Kubernetes Secrets. Object
+retention is not deleted by the chart; configure a lifecycle policy at the
+provider if you want remote expiry. HTTPS encrypts data in transit; confirm the
+provider's at-rest encryption policy before using the bucket for real backups.
+For providers that support S3 server-side encryption, set
+`backup.remote.serverSideEncryption: AES256`. Check the provider's storage and
+download pricing: each upload is downloaded once for integrity verification.
+
+Create a bucket and configure `backup.remote` in `values.local.yaml`:
+
+```yaml
+backup:
+  remote:
+    enabled: true
+    provider: Other
+    endpoint: https://s3.example.com
+    region: your-region
+    bucket: your-private-bucket
+    prefix: stock-api/kirkarch
+```
+
+For AWS S3, set `provider: AWS`, use the region, and leave `endpoint` empty.
+For another S3-compatible service, use the provider name and HTTPS endpoint it
+documents; see the [rclone S3 backend options](https://rclone.org/s3/). Then
+enter the bucket access key and secret key at the hidden prompt and deploy:
+
+```bash
+bash scripts/backup.sh remote-secret
+bash scripts/k8s.sh install
+```
+
+The credentials are applied as Secret `stock-api-backup-remote`; the prompt
+does not print them or retain them in the repository. Use a dedicated key
+restricted to this bucket. Keep local/offsite retention in mind: remote objects
+are retained until the provider lifecycle policy removes them.
 
 If the local cluster is stopped or asleep at the scheduled time, Kubernetes
 can start the latest missed backup when the controller comes back, for up to

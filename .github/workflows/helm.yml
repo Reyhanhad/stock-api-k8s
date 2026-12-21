@@ -10,6 +10,8 @@ on:
       - "observability/**"
       - "scripts/gitops.sh"
       - "scripts/observability.sh"
+      - "scripts/backup.sh"
+      - "README.md"
       - ".github/workflows/helm.yml"
   push:
     branches: [main]
@@ -21,6 +23,8 @@ on:
       - "observability/**"
       - "scripts/gitops.sh"
       - "scripts/observability.sh"
+      - "scripts/backup.sh"
+      - "README.md"
       - ".github/workflows/helm.yml"
   workflow_dispatch:
 
@@ -68,6 +72,18 @@ jobs:
           ! grep -q '^kind: CronJob$' /tmp/rendered-gitops.yaml
           bash -n scripts/backup.sh
 
+      - name: Render optional offsite backup configuration
+        run: |
+          helm template stock-api helm/stock-api --namespace stock-api-helm \
+            -f values.local.yaml \
+            --set backup.remote.enabled=true \
+            --set backup.remote.endpoint=https://s3.example.invalid \
+            --set backup.remote.bucket=ci-private-bucket \
+            > /tmp/rendered-offsite.yaml
+          grep -q 'name: offsite-upload' /tmp/rendered-offsite.yaml
+          grep -q 'RCLONE_CONFIG_OFFSITE_TYPE' /tmp/rendered-offsite.yaml
+          grep -q 'name: stock-api-backup-remote' /tmp/rendered-offsite.yaml
+
       - name: Render observability manifests
         run: kubectl kustomize observability > /tmp/rendered-observability.yaml
 
@@ -79,6 +95,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/stock-api-k8s-manifests"
           cp /tmp/rendered-default.yaml /tmp/rendered-local.yaml \
             /tmp/rendered-gitops.yaml /tmp/rendered-observability.yaml \
+            /tmp/rendered-offsite.yaml \
             "$RUNNER_TEMP/stock-api-k8s-manifests/"
           cp manifests/backup-restore-test-job.yaml.tpl \
             "$RUNNER_TEMP/stock-api-k8s-manifests/backup-restore-test-job.yaml"
