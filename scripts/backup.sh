@@ -20,12 +20,15 @@ fi
 
 usage() {
   cat <<'EOF'
-Usage: bash scripts/backup.sh <status|run|restore-test [latest|filename]|remote-secret>
+Usage: bash scripts/backup.sh <status|run|restore-test [latest|filename]|remote-restore-test [latest|filename]|remote-secret>
 
 Commands:
   status        Show backup PVC, schedule, and recent Jobs
   run           Start a one-off backup using the scheduled CronJob template
   restore-test  Restore the newest backup into a temporary PostgreSQL database
+                Optional filename: stockdb-YYYYMMDDTHHMMSSZ.dump
+  remote-restore-test
+                Download a backup from object storage, verify it, and restore it
                 Optional filename: stockdb-YYYYMMDDTHHMMSSZ.dump
   remote-secret Securely enter S3-compatible credentials into a Kubernetes Secret
 EOF
@@ -94,6 +97,42 @@ case "${1:-}" in
       -e "s/__SECRET_NAME__/${SECRET_NAME}/g" \
       -e "s/__SECRET_KEY__/${SECRET_KEY}/g" \
       "$ROOT_DIR/manifests/backup-restore-test-job.yaml.tpl" | "${KUBECTL[@]}" apply -f -
+    wait_for_job "$job_name"
+    ;;
+  remote-restore-test)
+    backup_file="${2:-latest}"
+    if [[ "$backup_file" != latest && ! "$backup_file" =~ ^stockdb-[0-9]{8}T[0-9]{6}Z\.dump$ ]]; then
+      echo "Invalid backup filename. Use latest or stockdb-YYYYMMDDTHHMMSSZ.dump." >&2
+      exit 2
+    fi
+    cronjob_jsonpath() {
+      local field="$1"
+      "${KUBECTL[@]}" -n "$NAMESPACE" get cronjob "$BACKUP_JOB" -o "jsonpath={.spec.jobTemplate.spec.template.spec.containers[?(@.name=='offsite-upload')].env[?(@.name=='$field')].value}"
+    }
+    remote_provider="$(cronjob_jsonpath RCLONE_CONFIG_OFFSITE_PROVIDER)"
+    remote_endpoint="$(cronjob_jsonpath RCLONE_CONFIG_OFFSITE_ENDPOINT)"
+    remote_region="$(cronjob_jsonpath RCLONE_CONFIG_OFFSITE_REGION)"
+    remote_bucket="$(cronjob_jsonpath BUCKET)"
+    remote_prefix="$(cronjob_jsonpath PREFIX)"
+    if [[ -z "$remote_provider" || -z "$remote_bucket" ]]; then
+      echo "The deployed backup CronJob has no enabled offsite configuration." >&2
+      exit 2
+    fi
+    escape_sed_replacement() { printf '%s' "$1" | sed 's/[&|\\]/\\&/g'; }
+    job_name="${RELEASE}-remote-restore-test-$(date -u +%Y%m%d%H%M%S)"
+    sed \
+      -e "s|__JOB_NAME__|$(escape_sed_replacement "$job_name")|g" \
+      -e "s|__NAMESPACE__|$(escape_sed_replacement "$NAMESPACE")|g" \
+      -e "s|__BACKUP_FILE__|$(escape_sed_replacement "$backup_file")|g" \
+      -e "s|__SECRET_NAME__|$(escape_sed_replacement "$REMOTE_SECRET_NAME")|g" \
+      -e "s|__POSTGRES_SECRET_NAME__|$(escape_sed_replacement "$SECRET_NAME")|g" \
+      -e "s|__POSTGRES_SECRET_KEY__|$(escape_sed_replacement "$SECRET_KEY")|g" \
+      -e "s|__REMOTE_PROVIDER__|$(escape_sed_replacement "$remote_provider")|g" \
+      -e "s|__REMOTE_ENDPOINT__|$(escape_sed_replacement "$remote_endpoint")|g" \
+      -e "s|__REMOTE_REGION__|$(escape_sed_replacement "$remote_region")|g" \
+      -e "s|__REMOTE_BUCKET__|$(escape_sed_replacement "$remote_bucket")|g" \
+      -e "s|__REMOTE_PREFIX__|$(escape_sed_replacement "$remote_prefix")|g" \
+      "$ROOT_DIR/manifests/remote-backup-restore-test-job.yaml.tpl" | "${KUBECTL[@]}" apply -f -
     wait_for_job "$job_name"
     ;;
   remote-secret)

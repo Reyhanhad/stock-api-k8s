@@ -109,6 +109,18 @@ The restore check validates the checksum, restores the archive, then confirms
 that the `products`, `stock_movements`, and database migration tables can be
 read. The job log reports row counts without printing product names or secrets.
 
+To exercise disaster recovery from the off-cluster copy, run:
+
+```bash
+bash scripts/backup.sh remote-restore-test
+```
+
+This creates an isolated Job that downloads the newest dump and checksum from
+the configured S3-compatible bucket, verifies the checksum, restores the dump
+into a temporary PostgreSQL instance, and checks the same tables. It requires
+`backup.remote.enabled`, the deployed backup CronJob, and the configured remote
+and PostgreSQL Secrets. You can pass a specific filename instead of `latest`.
+
 ### Optional off-cluster copy
 
 The chart can also copy each verified archive and its SHA-256 file to an
