@@ -77,7 +77,8 @@ jobs:
           helm template stock-api helm/stock-api --namespace stock-api-helm \
             -f values.local.yaml \
             --set backup.remote.enabled=true \
-            --set backup.remote.endpoint=https://s3.example.invalid \
+            --set backup.remote.endpoint=http://s3mock.example.invalid:9090 \
+            --set backup.remote.allowInsecureEndpoint=true \
             --set backup.remote.bucket=ci-private-bucket \
             > /tmp/rendered-offsite.yaml
           grep -q 'name: offsite-upload' /tmp/rendered-offsite.yaml

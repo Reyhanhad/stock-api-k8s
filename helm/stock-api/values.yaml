@@ -65,6 +65,7 @@ backup:
     enabled: false
     provider: Other
     endpoint: ""
+    allowInsecureEndpoint: false
     region: ""
     serverSideEncryption: ""
     bucket: ""

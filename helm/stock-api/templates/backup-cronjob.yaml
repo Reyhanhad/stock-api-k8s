@@ -1,6 +1,6 @@
 {{- if .Values.backup.enabled }}
-{{- if and .Values.backup.remote.enabled .Values.backup.remote.endpoint (not (hasPrefix "https://" .Values.backup.remote.endpoint)) }}
-{{- fail "backup.remote.endpoint must use HTTPS when offsite backups are enabled" }}
+{{- if and .Values.backup.remote.enabled .Values.backup.remote.endpoint (not (or (hasPrefix "https://" .Values.backup.remote.endpoint) (and .Values.backup.remote.allowInsecureEndpoint (hasPrefix "http://" .Values.backup.remote.endpoint)))) }}
+{{- fail "backup.remote.endpoint must use HTTPS unless allowInsecureEndpoint is explicitly enabled for a local test endpoint" }}
 {{- end }}
 apiVersion: batch/v1
 kind: CronJob
