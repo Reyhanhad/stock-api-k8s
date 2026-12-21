@@ -109,6 +109,12 @@ The restore check validates the checksum, restores the archive, then confirms
 that the `products`, `stock_movements`, and database migration tables can be
 read. The job log reports row counts without printing product names or secrets.
 
+If the local cluster is stopped or asleep at the scheduled time, Kubernetes
+can start the latest missed backup when the controller comes back, for up to
+seven days after the scheduled run. The schedule is daily at 02:00 UTC
+(09:00 WIB); keeping MicroK8s running through that time gives the most
+predictable backup timing.
+
 In a cluster with a valid kubelet serving certificate, access the API from the workstation with port-forward:
 
 ```bash
