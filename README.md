@@ -122,6 +122,9 @@ provider's at-rest encryption policy before using the bucket for real backups.
 For providers that support S3 server-side encryption, set
 `backup.remote.serverSideEncryption: AES256`. Check the provider's storage and
 download pricing: each upload is downloaded once for integrity verification.
+Custom endpoints must use HTTPS. For a local-only S3 mock on a trusted lab
+network, `backup.remote.allowInsecureEndpoint: true` permits an HTTP endpoint;
+do not enable this option for a real object-storage provider.
 
 Create a bucket and configure `backup.remote` in `values.local.yaml`:
 
