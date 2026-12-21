@@ -54,7 +54,8 @@ postgresql:
 # Optional PostgreSQL logical backups. Disabled unless explicitly enabled.
 backup:
   enabled: false
-  schedule: "0 2 * * *" # CronJob timezone is UTC unless cluster/controller says otherwise.
+  schedule: "0 2 * * *"
+  timeZone: Asia/Jakarta
   retentionDays: 7
   image:
     repository: postgres
