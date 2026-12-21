@@ -1,4 +1,7 @@
 {{- if .Values.backup.enabled }}
+{{- if and .Values.backup.remote.enabled .Values.backup.remote.endpoint (not (hasPrefix "https://" .Values.backup.remote.endpoint)) }}
+{{- fail "backup.remote.endpoint must use HTTPS when offsite backups are enabled" }}
+{{- end }}
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -32,60 +35,89 @@ spec:
             fsGroup: 70
             seccompProfile:
               type: RuntimeDefault
+          {{- if .Values.backup.remote.enabled }}
+          initContainers:
+            {{- include "stock-api.backup.dumpContainer" . | nindent 12 }}
           containers:
-            - name: pg-dump
-              image: "{{ .Values.backup.image.repository }}:{{ .Values.backup.image.tag }}"
-              imagePullPolicy: {{ .Values.backup.image.pullPolicy }}
-              command: ["sh", "-ec"]
+            - name: offsite-upload
+              image: "{{ .Values.backup.remote.image.repository }}:{{ .Values.backup.remote.image.tag }}"
+              imagePullPolicy: {{ .Values.backup.remote.image.pullPolicy }}
+              command: ["/bin/sh", "-ec"]
               args:
                 - |
-                  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-                  file="/backups/stockdb-${stamp}.dump"
-                  PGPASSWORD="$POSTGRES_PASSWORD" pg_dump \
-                    --host="$DB_HOST" \
-                    --port="$DB_PORT" \
-                    --username="$POSTGRES_USER" \
-                    --dbname="$POSTGRES_DB" \
-                    --format=custom \
-                    --no-owner \
-                    --no-privileges \
-                    --file="$file"
-                  pg_restore --list "$file" >/dev/null
-                  sha256sum "$file" > "${file}.sha256"
-                  find /backups -type f -name 'stockdb-*.dump*' -mtime "+${RETENTION_DAYS}" -delete
-                  echo "Backup verified: ${file##*/}"
+                  file="$(cat /transfer/latest)"
+                  case "$file" in
+                    stockdb-*.dump) ;;
+                    *) echo "Invalid backup marker" >&2; exit 1 ;;
+                  esac
+                  destination="offsite:${BUCKET}/${PREFIX}"
+                  rclone copyto "/backups/$file" "$destination/$file"
+                  rclone copyto "/backups/$file.sha256" "$destination/$file.sha256"
+                  rclone check "/backups/$file" "$destination/$file" --download
+                  rclone check "/backups/$file.sha256" "$destination/$file.sha256" --download
+                  echo "Offsite backup uploaded and verified: $file"
               env:
-                - name: DB_HOST
-                  value: {{ required "database.host is required when backup.enabled is true" .Values.database.host | quote }}
-                - name: DB_PORT
-                  value: {{ .Values.database.port | quote }}
-                - name: POSTGRES_USER
-                  value: {{ .Values.postgresql.auth.username | quote }}
-                - name: POSTGRES_DB
-                  value: {{ .Values.postgresql.auth.database | quote }}
-                - name: RETENTION_DAYS
-                  value: {{ .Values.backup.retentionDays | quote }}
-                - name: POSTGRES_PASSWORD
+                - name: HOME
+                  value: /tmp
+                - name: RCLONE_CONFIG
+                  value: /tmp/rclone.conf
+                - name: RCLONE_CONFIG_OFFSITE_TYPE
+                  value: s3
+                - name: RCLONE_CONFIG_OFFSITE_PROVIDER
+                  value: {{ .Values.backup.remote.provider | quote }}
+                {{- with .Values.backup.remote.endpoint }}
+                - name: RCLONE_CONFIG_OFFSITE_ENDPOINT
+                  value: {{ . | quote }}
+                {{- end }}
+                {{- with .Values.backup.remote.region }}
+                - name: RCLONE_CONFIG_OFFSITE_REGION
+                  value: {{ . | quote }}
+                {{- end }}
+                {{- with .Values.backup.remote.serverSideEncryption }}
+                - name: RCLONE_CONFIG_OFFSITE_SERVER_SIDE_ENCRYPTION
+                  value: {{ . | quote }}
+                {{- end }}
+                - name: BUCKET
+                  value: {{ required "backup.remote.bucket is required when offsite backups are enabled" .Values.backup.remote.bucket | quote }}
+                - name: PREFIX
+                  value: {{ .Values.backup.remote.prefix | trimAll "/" | quote }}
+                - name: RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID
                   valueFrom:
                     secretKeyRef:
-                      name: {{ .Values.postgresql.auth.existingSecret }}
-                      key: {{ .Values.postgresql.auth.secretKey }}
+                      name: {{ .Values.backup.remote.existingSecret }}
+                      key: ACCESS_KEY_ID
+                - name: RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.backup.remote.existingSecret }}
+                      key: SECRET_ACCESS_KEY
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
                 capabilities:
                   drop: [ALL]
               resources:
-                {{- toYaml .Values.backup.resources | nindent 16 }}
+                {{- toYaml .Values.backup.remote.resources | nindent 16 }}
               volumeMounts:
                 - name: backups
                   mountPath: /backups
+                  readOnly: true
+                - name: transfer
+                  mountPath: /transfer
                 - name: tmp
                   mountPath: /tmp
+          {{- else }}
+          containers:
+            {{- include "stock-api.backup.dumpContainer" . | nindent 12 }}
+          {{- end }}
           volumes:
             - name: backups
               persistentVolumeClaim:
                 claimName: {{ include "stock-api.fullname" . }}-backups
             - name: tmp
               emptyDir: {}
+            {{- if .Values.backup.remote.enabled }}
+            - name: transfer
+              emptyDir: {}
+            {{- end }}
 {{- end }}

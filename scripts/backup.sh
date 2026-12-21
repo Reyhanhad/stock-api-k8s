@@ -8,6 +8,8 @@ BACKUP_JOB="${RELEASE}-backup"
 BACKUP_PVC="${RELEASE}-backups"
 SECRET_NAME="${POSTGRES_SECRET_NAME:-postgres-auth}"
 SECRET_KEY="${POSTGRES_SECRET_KEY:-POSTGRES_PASSWORD}"
+REMOTE_SECRET_NAME="${REMOTE_BACKUP_SECRET_NAME:-stock-api-backup-remote}"
+SECRET_DIR="$ROOT_DIR/.secrets"
 BACKUP_IMAGE="postgres:17.11-alpine"
 
 if command -v microk8s >/dev/null 2>&1; then
@@ -18,23 +20,50 @@ fi
 
 usage() {
   cat <<'EOF'
-Usage: bash scripts/backup.sh <status|run|restore-test [latest|filename]>
+Usage: bash scripts/backup.sh <status|run|restore-test [latest|filename]|remote-secret>
 
 Commands:
   status        Show backup PVC, schedule, and recent Jobs
   run           Start a one-off backup using the scheduled CronJob template
   restore-test  Restore the newest backup into a temporary PostgreSQL database
                 Optional filename: stockdb-YYYYMMDDTHHMMSSZ.dump
+  remote-secret Securely enter S3-compatible credentials into a Kubernetes Secret
 EOF
 }
 
 wait_for_job() {
   local job_name="$1"
   if ! "${KUBECTL[@]}" -n "$NAMESPACE" wait --for=condition=complete "job/$job_name" --timeout=30m; then
-    "${KUBECTL[@]}" -n "$NAMESPACE" logs "job/$job_name" || true
+    "${KUBECTL[@]}" -n "$NAMESPACE" logs --all-containers "job/$job_name" || true
     exit 1
   fi
-  "${KUBECTL[@]}" -n "$NAMESPACE" logs "job/$job_name"
+  "${KUBECTL[@]}" -n "$NAMESPACE" logs --all-containers "job/$job_name"
+}
+
+write_remote_secret() {
+  mkdir -p "$SECRET_DIR"
+  chmod 700 "$SECRET_DIR"
+  local access_key_id secret_access_key secret_file
+  read -r -s -p "S3 access key ID (input hidden): " access_key_id
+  echo
+  read -r -s -p "S3 secret access key (input hidden): " secret_access_key
+  echo
+  if [[ -z "$access_key_id" || -z "$secret_access_key" ]]; then
+    unset access_key_id secret_access_key
+    echo "Both S3 credentials are required." >&2
+    return 2
+  fi
+  umask 077
+  secret_file="$(mktemp "$SECRET_DIR/backup-remote.XXXXXX")"
+  trap 'rm -f -- "$secret_file"' EXIT
+  printf 'ACCESS_KEY_ID=%s\nSECRET_ACCESS_KEY=%s\n' "$access_key_id" "$secret_access_key" > "$secret_file"
+  unset access_key_id secret_access_key
+  "${KUBECTL[@]}" create namespace "$NAMESPACE" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
+  "${KUBECTL[@]}" -n "$NAMESPACE" create secret generic "$REMOTE_SECRET_NAME" \
+    --from-env-file="$secret_file" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
+  rm -f -- "$secret_file"
+  trap - EXIT
+  echo "S3 credentials stored in Kubernetes Secret $REMOTE_SECRET_NAME; values were not printed or retained locally."
 }
 
 case "${1:-}" in
@@ -64,6 +93,9 @@ case "${1:-}" in
       -e "s/__SECRET_KEY__/${SECRET_KEY}/g" \
       "$ROOT_DIR/manifests/backup-restore-test-job.yaml.tpl" | "${KUBECTL[@]}" apply -f -
     wait_for_job "$job_name"
+    ;;
+  remote-secret)
+    write_remote_secret
     ;;
   *) usage; exit 2 ;;
 esac

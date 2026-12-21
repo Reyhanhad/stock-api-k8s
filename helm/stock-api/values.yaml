@@ -61,6 +61,26 @@ backup:
     repository: postgres
     tag: 17.11-alpine
     pullPolicy: IfNotPresent
+  remote:
+    enabled: false
+    provider: Other
+    endpoint: ""
+    region: ""
+    serverSideEncryption: ""
+    bucket: ""
+    prefix: stock-api
+    existingSecret: stock-api-backup-remote
+    image:
+      repository: rclone/rclone
+      tag: 1.76.1
+      pullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 250m
+        memory: 256Mi
   storage:
     size: 2Gi
     storageClass: ""
