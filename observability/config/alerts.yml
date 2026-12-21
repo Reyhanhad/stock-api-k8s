@@ -22,3 +22,28 @@ groups:
         annotations:
           summary: Stock API 5xx rate is above 5 percent
           description: More than 5 percent of observed API requests returned a 5xx response for five minutes.
+
+  - name: stock-api-backups
+    rules:
+      - alert: StockAPIBackupJobFailed
+        expr: kube_job_failed{namespace="stock-api-helm",job_name=~"stock-api-backup-.*",condition="true"} == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Stock API database backup Job failed
+          description: A scheduled or manually triggered backup Job in stock-api-helm has failed.
+
+      - alert: StockAPIBackupStale
+        expr: |
+          (time() - kube_cronjob_status_last_successful_time{namespace="stock-api-helm",cronjob="stock-api-backup"} > 129600)
+          or
+          (kube_cronjob_created{namespace="stock-api-helm",cronjob="stock-api-backup"}
+            unless on (namespace, cronjob)
+            kube_cronjob_status_last_successful_time{namespace="stock-api-helm",cronjob="stock-api-backup"})
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Stock API backup is missing or older than 36 hours
+          description: The backup CronJob has no successful run yet, or its latest successful run is more than 36 hours old.

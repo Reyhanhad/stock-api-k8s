@@ -4,6 +4,7 @@ namespace: observability
 resources:
   - namespace.yaml
   - prometheus.yaml
+  - kube-state-metrics.yaml
   - alertmanager.yaml
   - grafana.yaml
 configMapGenerator:
