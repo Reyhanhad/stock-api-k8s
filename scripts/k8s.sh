@@ -113,7 +113,19 @@ case "${1:-}" in
     [[ -s "$SECRET_FILE" ]] || { echo "Run 'bash scripts/k8s.sh secret' first." >&2; exit 1; }
     create_secret
     create_api_write_secret
-    "${HELM[@]}" upgrade --install "$RELEASE" "$CHART_DIR" --namespace "$NAMESPACE" --create-namespace -f "$VALUES_FILE" --wait --timeout 5m
+    rendered_manifests="$("${HELM[@]}" template "$RELEASE" "$CHART_DIR" --namespace "$NAMESPACE" -f "$VALUES_FILE")"
+    if grep -q '^kind: CronJob$' <<<"$rendered_manifests"; then
+      # With WaitForFirstConsumer storage, Helm --wait would block on the
+      # backup PVC before a scheduled/manual backup Job can mount and bind it.
+      "${HELM[@]}" upgrade --install "$RELEASE" "$CHART_DIR" --namespace "$NAMESPACE" --create-namespace -f "$VALUES_FILE" --timeout 5m
+      "${KUBECTL[@]}" -n "$NAMESPACE" rollout status "deployment/$RELEASE" --timeout=5m
+      while IFS= read -r workload; do
+        [[ -n "$workload" ]] && "${KUBECTL[@]}" -n "$NAMESPACE" rollout status "$workload" --timeout=5m
+      done < <("${KUBECTL[@]}" -n "$NAMESPACE" get statefulsets -l "app.kubernetes.io/instance=$RELEASE" -o name)
+      echo "Backup PVC will bind when its first backup Job mounts it. Run 'bash scripts/backup.sh run' to create and verify the first backup."
+    else
+      "${HELM[@]}" upgrade --install "$RELEASE" "$CHART_DIR" --namespace "$NAMESPACE" --create-namespace -f "$VALUES_FILE" --wait --timeout 5m
+    fi
     ;;
   status)
     require_cmd microk8s
