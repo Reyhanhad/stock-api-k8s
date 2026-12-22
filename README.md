@@ -218,7 +218,7 @@ GitHub Actions runs `helm lint --strict`, renders the Helm configurations and Ku
 
 ## Kubernetes observability
 
-The observability lab adds Prometheus, Alertmanager, and Grafana to the existing MicroK8s GitOps deployment. Prometheus scrapes the Stock API's `/metrics` endpoint every 30 seconds; Grafana has a provisioned dashboard for request rate, p95 latency, and response status codes. Prometheus evaluates rules for an unavailable API scrape and a sustained 5xx rate above 5 percent, then sends firing and resolved alerts to Telegram through Alertmanager.
+The observability lab adds Prometheus, Alertmanager, Grafana, and kube-state-metrics to the existing MicroK8s GitOps deployment. Prometheus scrapes the Stock API's `/metrics` endpoint every 30 seconds; Grafana has a provisioned dashboard for request rate, p95 latency, and response status codes. Prometheus evaluates rules for an unavailable API scrape, a sustained 5xx rate above 5 percent, failed backup Jobs, and a backup CronJob without a successful run in the last 36 hours. Alerts go to Telegram through Alertmanager. kube-state-metrics is restricted to Job and CronJob objects in `stock-api-helm`; its separate Argo CD application applies a namespaced Role with only `list` and `watch` permissions.
 
 The stack uses one replica of each service, ClusterIP-only access, a 7-day Prometheus retention window, and small persistent volumes. It adds no cloud resources or public ingress. Grafana's admin password is generated locally and stored in an ignored `.secrets/` directory; it is supplied to Kubernetes as a Secret and is not stored in Git. The Telegram bot token and chat ID are collected locally and stored in a Kubernetes Secret, never committed.
 

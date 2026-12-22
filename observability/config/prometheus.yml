@@ -19,3 +19,7 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: [stock-api-gitops.stock-api-gitops.svc.cluster.local:3000]
+
+  - job_name: kube-state-metrics
+    static_configs:
+      - targets: [kube-state-metrics.observability.svc.cluster.local:8080]
