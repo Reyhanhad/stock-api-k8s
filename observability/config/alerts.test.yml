@@ -45,3 +45,47 @@ tests:
       - eval_time: 2m
         alertname: StockAPIBackupJobFailed
         exp_alerts: []
+
+  - name: missing successful backup fires a stale alert
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{namespace="stock-api-helm",cronjob="stock-api-backup"}'
+        values: '1700000000 1700000000 1700000000 1700000000 1700000000 1700000000 1700000000'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: StockAPIBackupStale
+        exp_alerts:
+          - exp_labels:
+              cronjob: stock-api-backup
+              namespace: stock-api-helm
+              severity: warning
+            exp_annotations:
+              summary: Stock API backup is missing or older than 36 hours
+              description: The backup CronJob has no successful run yet, or its latest successful run is more than 36 hours old.
+
+  - name: backup older than 36 hours fires a stale alert
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_status_last_successful_time{namespace="stock-api-helm",cronjob="stock-api-backup"}'
+        values: '0+0x2220'
+    alert_rule_test:
+      - eval_time: 37h
+        alertname: StockAPIBackupStale
+        exp_alerts:
+          - exp_labels:
+              cronjob: stock-api-backup
+              namespace: stock-api-helm
+              severity: warning
+            exp_annotations:
+              summary: Stock API backup is missing or older than 36 hours
+              description: The backup CronJob has no successful run yet, or its latest successful run is more than 36 hours old.
+
+  - name: recent successful backup does not fire a stale alert
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_status_last_successful_time{namespace="stock-api-helm",cronjob="stock-api-backup"}'
+        values: '0+0x6'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: StockAPIBackupStale
+        exp_alerts: []
