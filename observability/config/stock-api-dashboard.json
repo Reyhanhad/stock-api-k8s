@@ -31,6 +31,43 @@
       "targets": [{"expr": "sum by (status_code) (rate(http_request_duration_seconds_count{job=\"stock-api\"}[5m]))", "legendFormat": "{{status_code}}", "refId": "A"}],
       "title": "HTTP request rate by status code",
       "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "description": "Hours since the Stock API backup CronJob last completed successfully. The warning threshold is 24 hours; the stale alert threshold is 36 hours.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 24}, {"color": "red", "value": 36}]},
+          "unit": "h"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 5, "w": 12, "x": 0, "y": 16},
+      "id": 4,
+      "options": {"colorMode": "background", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "auto", "wideLayout": true},
+      "targets": [{"datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "(time() - kube_cronjob_status_last_successful_time{namespace=\"stock-api-helm\",cronjob=\"stock-api-backup\"}) / 3600", "instant": true, "legendFormat": "last successful backup", "refId": "A"}],
+      "title": "Time since last successful backup",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "description": "Status of the newest completed or failed Stock API backup Job. Green means succeeded; red means failed.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "mappings": [{"options": {"0": {"text": "Failed"}, "1": {"text": "Succeeded"}}, "type": "value"}],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]},
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 5, "w": 12, "x": 12, "y": 16},
+      "id": 5,
+      "options": {"colorMode": "background", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "auto", "wideLayout": true},
+      "targets": [{"datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "(topk by (namespace) (1, kube_job_created{namespace=\"stock-api-helm\",job_name=~\"stock-api-backup-.*\"} and on (namespace, job_name) ((kube_job_failed{namespace=\"stock-api-helm\",job_name=~\"stock-api-backup-.*\",condition=\"true\"} == 1) or (kube_job_complete{namespace=\"stock-api-helm\",job_name=~\"stock-api-backup-.*\",condition=\"true\"} == 1))) > bool 0) * on (namespace, job_name) (kube_job_complete{namespace=\"stock-api-helm\",job_name=~\"stock-api-backup-.*\",condition=\"true\"} == bool 1)", "instant": true, "legendFormat": "{{job_name}}", "refId": "A"}],
+      "title": "Latest backup Job result",
+      "type": "stat"
     }
   ],
   "schemaVersion": 39,
