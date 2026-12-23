@@ -1,0 +1,47 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: latest failed backup job fires an alert
+    interval: 1m
+    input_series:
+      - series: 'kube_job_created{namespace="stock-api-helm",job_name="stock-api-backup-failed"}'
+        values: '100 100 100'
+      - series: 'kube_job_failed{namespace="stock-api-helm",job_name="stock-api-backup-failed",condition="true"}'
+        values: '1 1 1'
+      - series: 'kube_job_complete{namespace="stock-api-helm",job_name="stock-api-backup-failed",condition="true"}'
+        values: '0 0 0'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: StockAPIBackupJobFailed
+        exp_alerts:
+          - exp_labels:
+              condition: "true"
+              job_name: stock-api-backup-failed
+              namespace: stock-api-helm
+              severity: critical
+            exp_annotations:
+              summary: Latest Stock API database backup Job failed
+              description: The latest completed backup Job in stock-api-helm has failed; this clears when a newer backup Job succeeds.
+
+  - name: older failed backup stops alerting after a newer successful job
+    interval: 1m
+    input_series:
+      - series: 'kube_job_created{namespace="stock-api-helm",job_name="stock-api-backup-failed"}'
+        values: '100 100 100'
+      - series: 'kube_job_failed{namespace="stock-api-helm",job_name="stock-api-backup-failed",condition="true"}'
+        values: '1 1 1'
+      - series: 'kube_job_complete{namespace="stock-api-helm",job_name="stock-api-backup-failed",condition="true"}'
+        values: '0 0 0'
+      - series: 'kube_job_created{namespace="stock-api-helm",job_name="stock-api-backup-succeeded"}'
+        values: '200 200 200'
+      - series: 'kube_job_failed{namespace="stock-api-helm",job_name="stock-api-backup-succeeded",condition="true"}'
+        values: '0 0 0'
+      - series: 'kube_job_complete{namespace="stock-api-helm",job_name="stock-api-backup-succeeded",condition="true"}'
+        values: '1 1 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: StockAPIBackupJobFailed
+        exp_alerts: []
