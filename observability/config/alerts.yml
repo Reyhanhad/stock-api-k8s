@@ -26,13 +26,28 @@ groups:
   - name: stock-api-backups
     rules:
       - alert: StockAPIBackupJobFailed
-        expr: kube_job_failed{namespace="stock-api-helm",job_name=~"stock-api-backup-.*",condition="true"} == 1
+        expr: |
+          (kube_job_failed{namespace="stock-api-helm",job_name=~"stock-api-backup-.*",condition="true"} == 1)
+          and on (namespace, job_name)
+          (
+            kube_job_created{namespace="stock-api-helm",job_name=~"stock-api-backup-.*"}
+            == on (namespace) group_left
+            max by (namespace) (
+              kube_job_created{namespace="stock-api-helm",job_name=~"stock-api-backup-.*"}
+              and on (namespace, job_name)
+              (
+                (kube_job_failed{namespace="stock-api-helm",job_name=~"stock-api-backup-.*",condition="true"} == 1)
+                or
+                (kube_job_complete{namespace="stock-api-helm",job_name=~"stock-api-backup-.*",condition="true"} == 1)
+              )
+            )
+          )
         for: 1m
         labels:
           severity: critical
         annotations:
-          summary: Stock API database backup Job failed
-          description: A scheduled or manually triggered backup Job in stock-api-helm has failed.
+          summary: Latest Stock API database backup Job failed
+          description: The latest completed backup Job in stock-api-helm has failed; this clears when a newer backup Job succeeds.
 
       - alert: StockAPIBackupStale
         expr: |
